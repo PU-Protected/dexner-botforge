@@ -1,15 +1,15 @@
-# Runtime závislosti Dexner BotForge (pinované pre reprodukovateľný build)
+# Runtime dependencies for Dexner BotForge (pinned for a reproducible build)
 customtkinter==6.0.0
 psutil==7.2.2
 requests==2.34.2
 packaging==26.3
 cryptography==50.0.2
 
-# Firebase prihlásenie + admin panel
+# Firebase login and admin panel
 firebase-admin==7.7.0
 
-# Ikona v systémovej lište (tray)
+# Tray icon
 pystray==0.19.5
 
-# Build do .exe (voliteľné, build.bat ho vyžaduje)
+# Build to .exe (optional, build.bat needs it)
 # pyinstaller==6.22.3
