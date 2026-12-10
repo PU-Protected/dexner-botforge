@@ -1,0 +1,12 @@
+title = "Dexner BotForge"
+
+# The Firebase web API key in auth.py is a public client identifier, not a
+# server secret. Test fixtures contain fake tokens with valid shapes.
+[allowlist]
+description = "Public Firebase web key and test fixtures"
+paths = [
+  '''tests/.*''',
+]
+regexes = [
+  '''AIzaSy[A-Za-z0-9_\-]{33}''',
+]

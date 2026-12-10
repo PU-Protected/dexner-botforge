@@ -1,0 +1,134 @@
+rules_version = '2';
+
+// Dexner BotForge - Firestore pravidlá.
+// Zladené s existujúcimi kolekciami: admins, tickets (+ messages), users.
+//
+// Klient (tickets.py) číta a zapisuje len kolekciu `tickets` a jej
+// podkolekciu `messages`, a to s ID tokenom prihláseného používateľa.
+// Admin panel (admin.py) ide cez Firebase Admin SDK, ktoré pravidlá
+// obchádza - preto tu `admins` a `users` nemusia byť čitateľné pre klienta.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Nižšie písmenami, rovnako ako to ukladá admin.py (document(email.lower())).
+    function email() {
+      return (request.auth != null && request.auth.token.email != null)
+        ? request.auth.token.email.lower() : "";
+    }
+
+    // Admin/OWNER = existuje dokument v `admins` s ID jeho emailu.
+    // Každé volanie je jedno čítanie navyše (Firestore ho v rámci
+    // requestu cachuje).
+    function isAdmin() {
+      return signedIn() && email() != ""
+        && exists(/databases/$(database)/documents/admins/$(email()));
+    }
+
+    // ============ ADMINS ============
+    // Zoznam adminov nie je čitateľný pre každého prihláseného. Admin panel
+    // v appke používa Admin SDK (obchádza pravidlá), takže mu funguje ďalej.
+    match /admins/{adminEmail} {
+      allow read: if signedIn() && email() == adminEmail;
+      // Vlastný admin dokument smie používateľ zmazať pri mazaní účtu;
+      // pridávať a meniť role môže len Admin SDK / Cloud Function.
+      allow delete: if signedIn() && email() == adminEmail;
+      allow create, update: if false;
+    }
+
+    // ============ TICKETS ============
+    // tickets.py posiela pri create: subject, category, user_email, status,
+    // created_at, updated_at, last_message, last_author, message_count.
+    // Pri add_message/set_status mení len: status, updated_at,
+    // last_message, last_author, message_count.
+    match /tickets/{ticketId} {
+
+      function isOwner() {
+        return signedIn() && resource.data.user_email == email();
+      }
+
+      function changedKeys() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      function validStatus(data) {
+        return data.status in ["open", "answered", "closed"];
+      }
+
+      // Staršie tickety kategóriu nemajú - chýbajúce pole je OK.
+      function validCategory(data) {
+        return !("category" in data)
+          || data.category in ["bug", "account", "payment", "hosting",
+                               "feature", "other"];
+      }
+
+      // Cudzí ticket nevidí nikto okrem admina/OWNER-a.
+      allow read: if signedIn() && (isOwner() || isAdmin());
+
+      allow create: if signedIn()
+        && request.resource.data.user_email == email()
+        && request.resource.data.last_author == email()
+        && validStatus(request.resource.data)
+        && validCategory(request.resource.data)
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() > 0
+        && request.resource.data.message_count is int
+        && request.resource.data.message_count >= 1;
+
+      allow update: if signedIn()
+        && (isOwner() || isAdmin())
+        && request.resource.data.user_email == resource.data.user_email
+        && validStatus(request.resource.data)
+        && changedKeys().hasOnly(["status", "updated_at", "last_message",
+                                  "last_author", "message_count"])
+        // Autor si vie ticket len zavrieť / znovu otvoriť, "answered"
+        // nastavuje iba podpora (is_staff).
+        && (isAdmin() || !changedKeys().hasAny(["status"])
+            || request.resource.data.status in ["open", "closed"]);
+
+      // Autor smie zmazať vlastný ticket pri mazaní účtu, admin kdekoľvek.
+      allow delete: if signedIn() && (isAdmin() || isOwner());
+
+      // tickets.py posiela pri create: author_email, body, is_staff,
+      // created_at. Správy sa nikdy needitujú ani nemažú.
+      match /messages/{messageId} {
+
+        function canAccess() {
+          return signedIn() && (isAdmin()
+            || get(/databases/$(database)/documents/tickets/$(ticketId))
+                 .data.user_email == email());
+        }
+
+        allow read: if canAccess();
+
+        allow create: if canAccess()
+          && request.resource.data.author_email == email()
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.is_staff is bool;
+
+        allow update: if false;
+        // Správy sa mažú spolu s vlastným ticketom (privacy.py).
+        allow delete: if canAccess();
+      }
+    }
+
+    // ============ USER DATA ============
+    match /users/{userId} {
+      // Každý vidí a mení len svoj vlastný dokument.
+      allow read, write: if signedIn() && userId == request.auth.uid;
+    }
+
+    // ============ OSTATNÉ (default) ============
+    // Zámerne zatvorené: klient v appke okrem ticketov nič nečíta ani
+    // nezapisuje (všetko ostatné ide cez Admin SDK, ktoré pravidlá
+    // obchádza). Keby si pridal novú kolekciu pre klienta, pridaj sem
+    // konkrétne pravidlo namiesto otvárania catch-allu.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

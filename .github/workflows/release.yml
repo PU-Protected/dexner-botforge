@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller==6.22.3
+
+      - name: Build exe
+        run: python -m PyInstaller --noconfirm --clean DexnerBotForge.spec
+
+      - name: Sign exe (optional)
+        if: env.CERT_PFX != ''
+        env:
+          CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_PFX))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object { $_.FullName -like "*x64*" } | Select-Object -First 1
+          & $signtool.FullName sign /f $pfx /p $env:CERT_PASSWORD /fd SHA256 `
+            /tr http://timestamp.digicert.com /td SHA256 dist\DexnerBotForge.exe
+
+      - name: SHA256
+        id: hash
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist\DexnerBotForge.exe -Algorithm SHA256).Hash.ToLower()
+          "sha=$h" >> $env:GITHUB_OUTPUT
+          $size = (Get-Item dist\DexnerBotForge.exe).Length
+          "size=$size" >> $env:GITHUB_OUTPUT
+
+      - name: Previous release (for delta patch)
+        id: prev
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force prev | Out-Null
+          gh release download --pattern "*exe" --dir prev --clobber
+          $exe = Get-ChildItem prev -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { exit 1 }
+          $tag = gh release view --json tagName --jq .tagName
+          "exe=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Delta patch (only changed bytes)
+        if: steps.prev.outputs.exe != ''
+        shell: pwsh
+        run: |
+          $from = "${{ steps.prev.outputs.tag }}"
+          $to = "${{ github.ref_name }}"
+          python delta.py create "${{ steps.prev.outputs.exe }}" dist\DexnerBotForge.exe "dist\patch-$from-to-$to.bfd"
+
+      - name: Signed update manifest
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_KEY) {
+            Write-Error "Chyba secret UPDATE_SIGNING_KEY. Spusti: python update_manifest.py keygen"
+            exit 1
+          }
+          python update_manifest.py sign --exe dist\DexnerBotForge.exe --version "${{ github.ref_name }}" --out dist\update-manifest.json
+          python update_manifest.py verify --manifest dist\update-manifest.json --exe dist\DexnerBotForge.exe
+
+      - name: Release body (notes + image)
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $notes = "RELEASE_NOTES-$tag.md"
+          $image = "release-$($tag.TrimStart('v')).png"
+          $body = ""
+          if (Test-Path $notes) { $body = Get-Content $notes -Raw -Encoding utf8 }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          if (Test-Path $image) {
+            $url = "https://github.com/${{ github.repository }}/releases/download/$tag/$image"
+            $body = "![Dexner BotForge $tag]($url)`n`n" + $body
+            Copy-Item $image "dist/$image" -Force
+          }
+          $body += "`n---`n`nSHA256: ${{ steps.hash.outputs.sha }}`nSize: ${{ steps.hash.outputs.size }} bytes`n"
+          [IO.File]::WriteAllText("$PWD/dist/release-body.md", $body, [Text.UTF8Encoding]::new($false))
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/DexnerBotForge.exe
+            dist/update-manifest.json
+            dist/release-*.png
+          body_path: dist/release-body.md
+          generate_release_notes: false
+
+      - name: Upload delta patch
+        if: steps.prev.outputs.exe != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $file = Get-ChildItem dist -Filter "patch-*.bfd" -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if ($file) { gh release upload "${{ github.ref_name }}" $file.FullName --clobber }
