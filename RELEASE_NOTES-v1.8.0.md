@@ -1,67 +1,45 @@
 # Dexner BotForge v1.8.0
 
-Dátum: 9. 12. 2026 · Windows x64 · portable `.exe` bez inštalácie
+Date: December 9, 2026 · Windows x64 · portable `.exe`, no installation
 
-## Nové funkcie
+## New
 
-### Delta updaty
-- Update stiahne len zmenené bajty (`delta.py`, formát `.bfd`), takže patch
-  je malý: 1 MB zmena v `.exe` → patch 1 093 219 B.
-- Bez novej závislosti — bloky určuje Gear hash, nezmenený úsek sa v patchi
-  uloží len ako „skopíruj z pôvodného súboru“.
-- Po aplikácii sa overí SHA256 výsledku. Ak nesedí, update sa zruší.
+### Delta updates
+- An update downloads only the changed bytes (`delta.py`, `.bfd` format), so the patch is small: a 1 MB change in the `.exe` gives a 1 093 219 B patch.
+- No new dependency: blocks come from a Gear hash, and an unchanged part is stored as "copy from the old file".
+- SHA256 of the result is checked after the patch. On a mismatch the update is cancelled.
 
-### Podpísaný manifest
-- `update-manifest.json` nesie verziu, veľkosť a SHA256 `.exe`, podpísané
-  Ed25519 (`update_manifest.py`).
-- Updater podpis **vždy** overí; prepínač `require_signed_update` ho nedá
-  vypnúť. Neplatný podpis znamená žiadny update.
+### Signed manifest
+- `update-manifest.json` holds the version, size and SHA256 of the `.exe`, signed with Ed25519 (`update_manifest.py`).
+- The updater **always** verifies the signature; the `require_signed_update` switch cannot turn it off. An invalid signature means no update.
 
-### Knižnica modulov
-- `bot_modules.py` ponúka hotové moduly: moderácia, uvítanie, tickety
-  a ďalšie — pre Python botov aj pre JS botov.
-- Nič sa nezapíše samo: najprv je náhľad zmien, potom zápis cez
-  `project_write` (validácia + snapshot + možnosť vrátenia).
-- Texty, ktoré bot posiela na Discord, sú v angličtine.
+### Module library
+- `bot_modules.py` offers ready modules: moderation, welcome, tickets and more — for Python and JavaScript bots.
+- Nothing is written without a preview: you see the diff first, then the write goes through `project_write` (validation, snapshot, rollback).
 
-### Import a export bota
-- **Import** prijme ZIP alebo priečinok, nájde hlavný súbor a `.env.example`
-  a pridá bota do Runnera.
-- **Export** (`bot_export.py`) spraví ZIP, ktorý sa dá hneď importovať.
-  `.env` sa nikdy neexportuje a nájdené tajomstvá sa nahradia `***`.
+### Import and export a bot
+- **Import** accepts a ZIP or a folder, finds the main file and `.env.example`, and adds the bot to the Runner.
+- **Export** (`bot_export.py`) makes a ZIP that can be imported right away. `.env` is never exported and found secrets become `***`.
 
-### História verzií a návrat
-- Snapshoty projektu sa dajú porovnať (`snapshot_diff`) a obnoviť
-  (`restore_snapshot`) v okne História.
-- `rollback.py` vráti predošlý `.exe` (`DexnerBotForge.exe.bak`), ak nová
-  verzia nenabehne.
+### History and rollback
+- Project snapshots can be compared (`snapshot_diff`) and restored (`restore_snapshot`) in the History window.
+- `rollback.py` brings back the previous `.exe` (`DexnerBotForge.exe.bak`) if a new version does not start.
 
-### Cloud záloha
-- `.bfpack` sa nahrá do Firebase Storage pod `backups/<uid>/`; cudzí priečinok
-  zakazujú pravidlá v `cloud/storage.rules`.
-- Bez prihlásenia sa nič nenahrá. Limit zálohy je 50 MB.
+### Cloud backup
+- `.bfpack` uploads to Firebase Storage under `backups/<uid>/`; other folders are denied by `cloud/storage.rules`.
+- Without a sign-in nothing is uploaded. The backup limit is 50 MB.
 
-### Prehľad pá dov a rýchle odpovede
-- Prehľad pá dov za 7 dní z už existujúcej histórie: počet pádov, najčastejšia
-  príčina a posledný pád.
-- Rýchle odpovede (max. 20) sa vkladajú do odpovede v tickete jedným kliknutím.
+### Crash overview and quick replies
+- A 7-day crash overview from the existing history: number of crashes, most common cause and last crash.
+- Quick replies (max 20) insert text into a ticket with one click.
 
-### Karta bota
-- Menej časté akcie sú v menu **⋯ Viac**, časté ostali tlačidlami.
-- Hlavička karty je responzívna: pri úzskom okne (1000×660) sa tlačidlá
-  presunú pod názov, takže sa nezúžia a názov bota ostane celý.
+### Bot card
+- Rare actions moved to the **⋯ More** menu; common actions stay as buttons.
+- The card header is responsive: in a narrow window (1000×660) the buttons move below the name, so they never shrink and the bot name stays complete.
 
-## Overenie
+## Limitations
 
-- `python -m unittest discover -s tests -q`: **272 testov OK**.
-- `python check_i18n.py`: OK (7 jazykov).
-- `python -m compileall -q .`: OK.
-- `python tools/release_card.py`: obrázok tejto verzie.
-
-## Obmedzenia
-
-- Cloud zálohu treba overiť po nasadení pravidiel:
-  `firebase deploy --only storage`.
-- Návrat verzie sa overí až v zostavenom `.exe` po reálnom update.
-- JS moduly neboli spustené — Node.js nie je nainštalovaný.
-- `.exe` nie je podpísaný certifikátom.
+- Cloud backup must be checked after the rules are deployed: `firebase deploy --only storage`.
+- Rollback is checked only in the built `.exe` after a real update.
+- JS modules were not run — Node.js is not installed.
+- The `.exe` is not signed with a certificate.
