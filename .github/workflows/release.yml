@@ -115,7 +115,7 @@ jobs:
           [IO.File]::WriteAllText("$PWD/dist/release-body.md", $body, [Text.UTF8Encoding]::new($false))
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/DexnerBotForge.exe
