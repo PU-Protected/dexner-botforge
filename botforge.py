@@ -653,7 +653,7 @@ class BotForge(ctk.CTk):
         self.after(10, lambda: fade_in(self))
         self.after(340, self._refresh_indicator)
         # Upozornenia na odpovede: len online a v popredí, s nastaviteľným intervalom.
-        self._tickets_last_poll = 0.0
+        self._tickets_last_poll = None      # None = ešte sa nikdy nekontrolovalo
         self.bind("<FocusIn>", self._tickets_focus_check, add="+")
         self.after(6000, self._tickets_poll_tick)
 
@@ -5474,7 +5474,9 @@ class BotForge(ctk.CTk):
     def _tickets_poll_due(self, seconds):
         if not seconds:
             return False
-        last = getattr(self, "_tickets_last_poll", 0.0)
+        last = getattr(self, "_tickets_last_poll", None)
+        if last is None:        # ešte nikdy: prvú kontrolu pustíme hneď
+            return True
         return (time.monotonic() - last) >= seconds
 
     def _tickets_poll_once(self):
@@ -8020,7 +8022,7 @@ class BotForge(ctk.CTk):
             save_setting("tickets_poll_minutes", value)
             if value:
                 # Nové nastavenie sa má prejaviť hneď, nie až po starom termine.
-                self._tickets_last_poll = 0.0
+                self._tickets_last_poll = None
                 try:
                     self.after(600, self._tickets_poll_once)
                 except Exception:

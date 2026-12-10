@@ -13,7 +13,7 @@ import botforge
 
 class _Fake:
     offline_mode = False
-    _tickets_last_poll = 0.0
+    _tickets_last_poll = None      # None = ešte sa nikdy nekontrolovalo
 
     def __init__(self, focused=True, visible=True, seconds=300):
         self.focused = focused
