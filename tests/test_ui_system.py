@@ -215,10 +215,12 @@ class SystemUiTests(unittest.TestCase):
 
     def test_bot_card_buttons_fit_at_min_width(self):
         long_name = "MojDlhyNazovBotaPreServer"
-        project = Path(self._tmp.name) / "dlhy"
-        project.mkdir()
-        (project / "bot.py").write_text("print('x')\n", encoding="utf-8")
-        self.app.process_manager.add_bot(long_name, str(project))
+        short_name = "Bot A"
+        for name, folder_name in ((long_name, "dlhy"), (short_name, "kratky")):
+            project = Path(self._tmp.name) / folder_name
+            project.mkdir()
+            (project / "bot.py").write_text("print('x')\n", encoding="utf-8")
+            self.app.process_manager.add_bot(name, str(project))
         self.app.switch_page("Runner")
         _pump(self.app, 40)
         self.app.refresh_bots_list()
@@ -233,15 +235,18 @@ class SystemUiTests(unittest.TestCase):
                     return found
             return None
 
-        name = find(self.app.bots_container, CTkLabel, long_name)
-        self.assertIsNotNone(name, "názov bota sa nenašiel")
-        top = name.master.master
-        more = find(top, CTkButton, botforge.tr("Viac"))
-        self.assertIsNotNone(more, "tlačidlo '⋯ Viac' sa nenašlo")
-        btns = more.master
+        def card(name_text):
+            name = find(self.app.bots_container, CTkLabel, name_text)
+            self.assertIsNotNone(name, "názov bota sa nenašiel")
+            top = name.master.master
+            more = find(top, CTkButton, botforge.tr("Viac"))
+            self.assertIsNotNone(more, "tlačidlo '⋯ Viac' sa nenašlo")
+            return name, top, more
 
-        def check():
+        def check(name, top, more):
+            """Overí šírku tlačidiel a vráti riadok, v ktorom sedia."""
             _pump(self.app, 25)
+            btns = more.master
             for btn in btns.winfo_children():
                 self.assertGreaterEqual(
                     btn.winfo_width(), btn.winfo_reqwidth() - 2,
@@ -257,12 +262,30 @@ class SystemUiTests(unittest.TestCase):
                                  "názov bota je odrezaný")
             return row
 
-        self.app.geometry("1140x720")
-        self.assertEqual(check(), 0,
+        # Okno nemôže byť širšie ako obrazovka: na runneri (1024x768) sa
+        # požiadavka na 1140 px oreže na ~1028 px, preto berieme najväčšiu
+        # šírku, akú obrazovka dovolí (minimálna šírka okna je 1000 px).
+        wide = max(1000, min(1140, self.app.winfo_screenwidth() - 20))
+        self.app.geometry(f"{wide}x720")
+        _pump(self.app, 25)
+
+        # Krátky názov: tlačidlá sedia v riadku s názvom na každej obrazovke.
+        short_label, short_top, short_more = card(short_name)
+        self.assertEqual(check(short_label, short_top, short_more), 0,
                          "pri širokom okne majú byť tlačidlá v riadku s názvom")
 
+        # Dlhý názov: v riadku s názvom, ak je okno naozaj dosť široké.
+        long_label, long_top, long_more = card(long_name)
+        need = (long_label.master.winfo_reqwidth()
+                + long_more.master.winfo_reqwidth() + 16)
+        if long_top.winfo_width() >= need:
+            self.assertEqual(check(long_label, long_top, long_more), 0,
+                             "pri širokom okne majú byť tlačidlá v riadku "
+                             "s názvom")
+
+        # Úzke okno (minimum aplikácie): tlačidlá pod názvom.
         self.app.geometry("1000x660")
-        self.assertEqual(check(), 1,
+        self.assertEqual(check(long_label, long_top, long_more), 1,
                          "pri úzkom okne sa tlačidlá nepresunuli pod názov")
 
 
