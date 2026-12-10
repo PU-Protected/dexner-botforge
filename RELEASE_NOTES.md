@@ -3,6 +3,12 @@
 Dexner BotForge is a Windows desktop app that makes and runs Discord bots.
 It has a builder, a code editor, a runner with logs and stats, ready modules, tickets and a signed updater.
 
+## v1.9.0 — 10. 12. 2026
+
+- **More commands in the bot wizard** — 65 in total. New: `nick`, `role`, `lock`, `unlock`, `servericon`, `membercount`, `uptime`, `invite`, `banner`, `say`, `channelinfo`, `roleinfo`, `timestamp`, `serverid`, `nowplaying`, `volume`, `gamble`, `choose`, `rate`, `welcome_off`.
+- **Bot status and custom activity** — pick Online / Idle / Do not disturb / Invisible, an activity type (Playing, Watching, Listening, Competing) and your own status text. Saved in `.env`; the generated bot reads it at start.
+- **Wizard** — step 1 scrolls, and step 3 shows the chosen status and activity.
+
 ## v1.8.0 — 9. 12. 2026
 
 - **Delta updates** — only changed bytes are downloaded. The result is checked by SHA256.

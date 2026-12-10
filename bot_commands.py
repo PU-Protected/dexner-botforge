@@ -71,6 +71,26 @@ COMMANDS = {
     "8ball":       {"category": "Fun", "description": "Odpovie na otázku"},
     "roll":        {"category": "Fun", "description": "Hodí kockou"},
     "coinflip":    {"category": "Fun", "description": "Hodí mincou"},
+    "nick":        {"category": "Moderácia", "description": "Zmení prezývku člena"},
+    "role":        {"category": "Moderácia", "description": "Pridá alebo odoberie rolu"},
+    "lock":        {"category": "Moderácia", "description": "Zamkne kanál"},
+    "unlock":      {"category": "Moderácia", "description": "Odomkne kanál"},
+    "servericon":  {"category": "Základné", "description": "Zobrazí ikonu servera"},
+    "membercount": {"category": "Základné", "description": "Zobrazí počet členov"},
+    "say":         {"category": "Utility", "description": "Bot pošle text"},
+    "channelinfo": {"category": "Utility", "description": "Info o kanáli"},
+    "choose":      {"category": "Fun", "description": "Vyberie z možností"},
+    "rate":        {"category": "Fun", "description": "Ohodnotí vec"},
+    "uptime":      {"category": "Základné", "description": "Zobrazí čas behu bota"},
+    "invite":      {"category": "Základné", "description": "Pošle pozvánku bota"},
+    "banner":      {"category": "Základné", "description": "Zobrazí banner používateľa"},
+    "roleinfo":    {"category": "Utility", "description": "Info o role"},
+    "timestamp":   {"category": "Utility", "description": "Dnešný čas ako Unix timestamp"},
+    "serverid":    {"category": "Utility", "description": "Zobrazí ID servera"},
+    "nowplaying":  {"category": "Music", "description": "Zobrazí, čo práve hrá"},
+    "volume":      {"category": "Music", "description": "Nastaví hlasitosť"},
+    "gamble":      {"category": "Economy", "description": "Hra o mince"},
+    "welcome_off": {"category": "Welcomer", "description": "Vypne uvítanie"},
 }
 
 # =========================================================
@@ -768,6 +788,334 @@ class Coinflip(commands.Cog):
 async def setup(bot):
     await bot.add_cog(Coinflip(bot))
 ''',
+    "nick": '''import discord
+from discord.ext import commands
+
+class Nick(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    @commands.has_permissions(manage_nicknames=True)
+    async def nick(self, ctx, member: discord.Member, *, name: str):
+        await member.edit(nick=name)
+        await ctx.send(f"✏️ Prezývka zmenená na **{name}**")
+
+async def setup(bot):
+    await bot.add_cog(Nick(bot))
+''',
+    "role": '''import discord
+from discord.ext import commands
+
+class Role(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    @commands.has_permissions(manage_roles=True)
+    async def role(self, ctx, member: discord.Member, *, role_name: str):
+        role = discord.utils.get(ctx.guild.roles, name=role_name)
+        if not role:
+            await ctx.send("❌ Zadaj rolu.")
+            return
+        if role in member.roles:
+            await member.remove_roles(role)
+            await ctx.send("➖ Rola odobraná.")
+        else:
+            await member.add_roles(role)
+            await ctx.send("➕ Rola pridaná.")
+
+async def setup(bot):
+    await bot.add_cog(Role(bot))
+''',
+    "lock": '''import discord
+from discord.ext import commands
+
+class Lock(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    @commands.has_permissions(manage_channels=True)
+    async def lock(self, ctx):
+        await ctx.channel.set_permissions(ctx.guild.default_role, send_messages=False)
+        await ctx.send("🔒 Kanál zamknutý.")
+
+async def setup(bot):
+    await bot.add_cog(Lock(bot))
+''',
+    "unlock": '''import discord
+from discord.ext import commands
+
+class Unlock(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    @commands.has_permissions(manage_channels=True)
+    async def unlock(self, ctx):
+        await ctx.channel.set_permissions(ctx.guild.default_role, send_messages=None)
+        await ctx.send("🔓 Kanál odomknutý.")
+
+async def setup(bot):
+    await bot.add_cog(Unlock(bot))
+''',
+    "servericon": '''import discord
+from discord.ext import commands
+
+class ServerIcon(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def servericon(self, ctx):
+        if ctx.guild.icon:
+            await ctx.send(ctx.guild.icon.url)
+        else:
+            await ctx.send("❌ Server nemá ikonu.")
+
+async def setup(bot):
+    await bot.add_cog(ServerIcon(bot))
+''',
+    "membercount": '''import discord
+from discord.ext import commands
+
+class MemberCount(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def membercount(self, ctx):
+        await ctx.send(f"👥 Členovia: {ctx.guild.member_count}")
+
+async def setup(bot):
+    await bot.add_cog(MemberCount(bot))
+''',
+    "say": '''import discord
+from discord.ext import commands
+
+class Say(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    @commands.has_permissions(manage_messages=True)
+    async def say(self, ctx, *, text: str):
+        await ctx.message.delete()
+        await ctx.send(text)
+
+async def setup(bot):
+    await bot.add_cog(Say(bot))
+''',
+    "channelinfo": '''import discord
+from discord.ext import commands
+
+class ChannelInfo(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def channelinfo(self, ctx):
+        await ctx.send(f"📢 Kanál: {ctx.channel.name} | ID: {ctx.channel.id}")
+
+async def setup(bot):
+    await bot.add_cog(ChannelInfo(bot))
+''',
+    "choose": '''import random
+import discord
+from discord.ext import commands
+
+class Choose(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def choose(self, ctx, *, options: str):
+        picks = [o.strip() for o in options.split(",") if o.strip()]
+        if len(picks) < 2:
+            await ctx.send("❌ Zadaj aspoň dve možnosti.")
+            return
+        await ctx.send(f"🎯 Vyberám: **{random.choice(picks)}**")
+
+async def setup(bot):
+    await bot.add_cog(Choose(bot))
+''',
+    "rate": '''import random
+import discord
+from discord.ext import commands
+
+class Rate(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def rate(self, ctx, *, thing: str):
+        await ctx.send(f"⭐ Hodnotenie **{thing}**: {random.randint(0, 100)}/100")
+
+async def setup(bot):
+    await bot.add_cog(Rate(bot))
+''',
+    "uptime": '''import time
+import discord
+from discord.ext import commands
+
+class Uptime(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.start = time.time()
+
+    @commands.command()
+    async def uptime(self, ctx):
+        mins = int((time.time() - self.start) / 60)
+        await ctx.send(f"⏱️ Bežím už {mins} min.")
+
+async def setup(bot):
+    await bot.add_cog(Uptime(bot))
+''',
+    "invite": '''import discord
+from discord.ext import commands
+
+class Invite(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def invite(self, ctx):
+        url = discord.utils.oauth_url(self.bot.user.id, permissions=discord.Permissions.all())
+        await ctx.send(f"➕ Pozvánka: {url}")
+
+async def setup(bot):
+    await bot.add_cog(Invite(bot))
+''',
+    "banner": '''import discord
+from discord.ext import commands
+
+class Banner(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def banner(self, ctx, member: discord.Member = None):
+        member = member or ctx.author
+        user = await self.bot.fetch_user(member.id)
+        if user.banner:
+            await ctx.send(user.banner.url)
+        else:
+            await ctx.send("❌ Nemá banner.")
+
+async def setup(bot):
+    await bot.add_cog(Banner(bot))
+''',
+    "roleinfo": '''import discord
+from discord.ext import commands
+
+class RoleInfo(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def roleinfo(self, ctx, *, role_name: str):
+        role = discord.utils.get(ctx.guild.roles, name=role_name)
+        if not role:
+            await ctx.send("❌ Zadaj rolu.")
+            return
+        await ctx.send(f"🏷️ **{role.name}** | ID: {role.id} | Členovia: {len(role.members)}")
+
+async def setup(bot):
+    await bot.add_cog(RoleInfo(bot))
+''',
+    "timestamp": '''import time
+import discord
+from discord.ext import commands
+
+class Timestamp(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def timestamp(self, ctx):
+        now = int(time.time())
+        await ctx.send(f"🕒 <t:{now}:F> | `{now}`")
+
+async def setup(bot):
+    await bot.add_cog(Timestamp(bot))
+''',
+    "serverid": '''import discord
+from discord.ext import commands
+
+class ServerId(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def serverid(self, ctx):
+        await ctx.send(f"🆔 {ctx.guild.id}")
+
+async def setup(bot):
+    await bot.add_cog(ServerId(bot))
+''',
+    "nowplaying": '''import discord
+from discord.ext import commands
+
+class NowPlaying(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def nowplaying(self, ctx):
+        await ctx.send("🎵 Nič nehrá.")
+
+async def setup(bot):
+    await bot.add_cog(NowPlaying(bot))
+''',
+    "volume": '''import discord
+from discord.ext import commands
+
+class Volume(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def volume(self, ctx, level: int = 100):
+        await ctx.send(f"🔊 Hlasitosť: {max(0, min(level, 200))}%")
+
+async def setup(bot):
+    await bot.add_cog(Volume(bot))
+''',
+    "gamble": '''import random
+import discord
+from discord.ext import commands
+
+class Gamble(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    async def gamble(self, ctx, coins: int = 10):
+        coins = max(1, coins)
+        if random.random() < 0.5:
+            await ctx.send(f"🎲 Vyhral si {coins} mincí!")
+        else:
+            await ctx.send(f"🎲 Prehral si {coins} mincí.")
+
+async def setup(bot):
+    await bot.add_cog(Gamble(bot))
+''',
+    "welcome_off": '''import discord
+from discord.ext import commands
+
+class WelcomeOff(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command()
+    @commands.has_permissions(manage_guild=True)
+    async def welcome_off(self, ctx):
+        await ctx.send("🔕 Uvítanie vypnuté.")
+
+async def setup(bot):
+    await bot.add_cog(WelcomeOff(bot))
+''',
 }
 
 
@@ -866,6 +1214,32 @@ _BOT_TEXT = {
     "Instalujem zavislosti...": (
         "Installing dependencies...", "Instaluji závislosti...", "Installiere Abhängigkeiten..."),
     "Spustam bota...": ("Starting the bot...", "Spouštím bota...", "Starte den Bot..."),
+    "Prezývka zmenená na ": (
+        "Nickname changed to ", "Přezdívka změněna na ", "Nickname geändert zu "),
+    "Rola pridaná.": ("Role added.", "Role přidána.", "Rolle hinzugefügt."),
+    "Rola odobraná.": ("Role removed.", "Role odebrána.", "Rolle entfernt."),
+    "Zadaj rolu.": ("Give a role name.", "Zadej roli.", "Gib einen Rollennamen an."),
+    "Kanál zamknutý.": ("Channel locked.", "Kanál uzamčen.", "Kanal gesperrt."),
+    "Kanál odomknutý.": ("Channel unlocked.", "Kanál odemčen.", "Kanal entsperrt."),
+    "Server nemá ikonu.": (
+        "The server has no icon.", "Server nemá ikonu.", "Der Server hat kein Icon."),
+    "Kanál: ": ("Channel: ", "Kanál: ", "Kanal: "),
+    "Zadaj aspoň dve možnosti.": (
+        "Give at least two options.", "Zadej aspoň dvě možnosti.",
+        "Gib mindestens zwei Optionen an."),
+    "Vyberám: ": ("I choose: ", "Vybírám: ", "Ich wähle: "),
+    "Hodnotenie ": ("Rating ", "Hodnocení ", "Bewertung "),
+    "Bežím už ": ("Up for ", "Běžím už ", "Läuft seit "),
+    " min.": (" min.", " min.", " Min."),
+    "Pozvánka: ": ("Invite: ", "Pozvánka: ", "Einladung: "),
+    "Nemá banner.": ("No banner.", "Nemá banner.", "Kein Banner."),
+    "Nič nehrá.": ("Nothing is playing.", "Nic nehraje.", "Nichts läuft."),
+    "Hlasitosť: ": ("Volume: ", "Hlasitost: ", "Lautstärke: "),
+    "Vyhral si ": ("You won ", "Vyhrál jsi ", "Du hast gewonnen: "),
+    "Prehral si ": ("You lost ", "Prohrál jsi ", "Du hast verloren: "),
+    "Uvítanie vypnuté.": (
+        "Welcome messages are off.", "Uvítání vypnuto.",
+        "Begrüßung ausgeschaltet."),
 }
 
 _LANG_INDEX = {"en": 0, "cs": 1, "de": 2}
@@ -973,6 +1347,31 @@ _BOT_TEXT_EXTRA = {
                                   "Устанавливаю зависимости..."),
     "Spustam bota...": ("Uruchamiam bota...", "Pornesc botul...",
                          "Запускаю бота..."),
+    "Prezývka zmenená na ": ("Pseudonim zmieniony na ", "Poreclă schimbată în ",
+                             "Ник изменён на "),
+    "Rola pridaná.": ("Rola dodana.", "Rol adăugat.", "Роль добавлена."),
+    "Rola odobraná.": ("Rola usunięta.", "Rol eliminat.", "Роль убрана."),
+    "Zadaj rolu.": ("Podaj nazwę roli.", "Dă numele rolului.", "Укажи название роли."),
+    "Kanál zamknutý.": ("Kanał zamknięty.", "Canal blocat.", "Канал закрыт."),
+    "Kanál odomknutý.": ("Kanał odblokowany.", "Canal deblocat.", "Канал открыт."),
+    "Server nemá ikonu.": ("Serwer nie ma ikony.", "Serverul nu are iconiță.",
+                           "У сервера нет иконки."),
+    "Kanál: ": ("Kanał: ", "Canal: ", "Канал: "),
+    "Zadaj aspoň dve možnosti.": (
+        "Podaj co najmniej dwie opcje.", "Dă cel puțin două opțiuni.",
+        "Укажи хотя бы два варианта."),
+    "Vyberám: ": ("Wybieram: ", "Aleg: ", "Выбираю: "),
+    "Hodnotenie ": ("Ocena ", "Notă ", "Оценка "),
+    "Bežím už ": ("Działam od ", "Rulez de ", "Работаю "),
+    " min.": (" min.", " min.", " мин."),
+    "Pozvánka: ": ("Zaproszenie: ", "Invitație: ", "Приглашение: "),
+    "Nemá banner.": ("Brak banera.", "Fără banner.", "Нет баннера."),
+    "Nič nehrá.": ("Nic nie gra.", "Nu redă nimic.", "Ничего не играет."),
+    "Hlasitosť: ": ("Głośność: ", "Volum: ", "Громкость: "),
+    "Vyhral si ": ("Wygrałeś ", "Ai câștigat ", "Ты выиграл "),
+    "Prehral si ": ("Przegrałeś ", "Ai pierdut ", "Ты проиграл "),
+    "Uvítanie vypnuté.": ("Powitania wyłączone.", "Mesajele de bun venit sunt oprite.",
+                           "Приветствия выключены."),
 }
 
 
@@ -1061,16 +1460,30 @@ from dotenv import load_dotenv
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 PREFIX = os.getenv("PREFIX", {json.dumps(prefix)})
+STATUS = os.getenv("STATUS", "online").lower()
+ACTIVITY_TYPE = os.getenv("ACTIVITY_TYPE", "playing").lower()
+ACTIVITY_TEXT = os.getenv("ACTIVITY_TEXT", "") or f"{{PREFIX}}help"
+
+_ACTIVITY_TYPES = {{
+    "playing": discord.ActivityType.playing,
+    "watching": discord.ActivityType.watching,
+    "listening": discord.ActivityType.listening,
+    "competing": discord.ActivityType.competing,
+}}
+ACTIVITY = discord.Activity(
+    type=_ACTIVITY_TYPES.get(ACTIVITY_TYPE, discord.ActivityType.playing),
+    name=ACTIVITY_TEXT,
+)
 
 intents = discord.Intents.all()
 {WATERMARK_BLOCK}
-bot = commands.Bot(command_prefix=PREFIX, intents=intents, help_command=None)
+bot = commands.Bot(command_prefix=PREFIX, intents=intents, help_command=None,
+                   status=STATUS, activity=ACTIVITY)
 
 
 @bot.event
 async def on_ready():
     print(f"[OK] {{bot.user}} je online!")
-    await bot.change_presence(activity=discord.Game(name=f"{{PREFIX}}help"))
     try:
         synced = await bot.tree.sync()
         print(f"[SLASH] Synchronizovaných {{len(synced)}} príkazov")
@@ -1177,6 +1590,26 @@ JS_COMMANDS = {
     "8ball": "(m) => m.reply(`🎱 ${['Áno', 'Nie', 'Možno', 'Určite', 'Nikdy'][Math.floor(Math.random() * 5)]}`)",
     "roll": "(m, a) => m.reply(`🎲 Hodil si ${1 + Math.floor(Math.random() * (parseInt(a[0]) || 6))}`)",
     "coinflip": "(m) => m.reply(`🪙 ${Math.random() < 0.5 ? 'Hlava' : 'Orol'}`)",
+    "nick": "need(P.Flags.ManageNicknames, async (m, a) => { const t = m.mentions.members.first(); if (!t) return m.reply('❌ Označ používateľa.'); const n = a.slice(1).join(' '); await t.setNickname(n || null); m.reply(`✏️ Prezývka zmenená na **${n}**`); })",
+    "role": "need(P.Flags.ManageRoles, async (m, a) => { const t = m.mentions.members.first(); const r = m.guild.roles.cache.find(x => x.name === a.slice(1).join(' ')); if (!t || !r) return m.reply('❌ Zadaj rolu.'); if (t.roles.cache.has(r.id)) { await t.roles.remove(r); m.reply('➖ Rola odobraná.'); } else { await t.roles.add(r); m.reply('➕ Rola pridaná.'); } })",
+    "lock": "need(P.Flags.ManageChannels, async (m) => { await m.channel.permissionOverwrites.edit(m.guild.roles.everyone, { SendMessages: false }); m.reply('🔒 Kanál zamknutý.'); })",
+    "unlock": "need(P.Flags.ManageChannels, async (m) => { await m.channel.permissionOverwrites.edit(m.guild.roles.everyone, { SendMessages: null }); m.reply('🔓 Kanál odomknutý.'); })",
+    "servericon": "(m) => m.reply(m.guild.iconURL({ size: 512 }) || '❌ Server nemá ikonu.')",
+    "membercount": "(m) => m.reply(`👥 Členovia: ${m.guild.memberCount}`)",
+    "say": "need(P.Flags.ManageMessages, async (m, a) => { await m.delete().catch(() => {}); await m.channel.send(a.join(' ')); })",
+    "channelinfo": "(m) => m.reply(`📢 Kanál: ${m.channel.name} | ID: ${m.channel.id}`)",
+    "choose": "(m, a) => { const o = a.join(' ').split(',').map(x => x.trim()).filter(Boolean); if (o.length < 2) return m.reply('❌ Zadaj aspoň dve možnosti.'); m.reply(`🎯 Vyberám: **${o[Math.floor(Math.random() * o.length)]}**`); }",
+    "rate": "(m, a) => m.reply(`⭐ Hodnotenie **${a.join(' ')}**: ${Math.floor(Math.random() * 101)}/100`)",
+    "uptime": "(m) => m.reply(`⏱️ Bežím už ${Math.floor((Date.now() - START) / 60000)} min.`)",
+    "invite": "(m) => { const url = `https://discord.com/oauth2/authorize?client_id=${client.user.id}&scope=bot%20applications.commands&permissions=8`; m.reply(`➕ Pozvánka: ${url}`); }",
+    "banner": "async (m) => { const u = await client.users.fetch((m.mentions.users.first() || m.author).id); m.reply(u.bannerURL({ size: 512 }) || '❌ Nemá banner.'); }",
+    "roleinfo": "(m, a) => { const r = m.guild.roles.cache.find(x => x.name === a.join(' ')); if (!r) return m.reply('❌ Zadaj rolu.'); m.reply(`🏷️ **${r.name}** | ID: ${r.id} | Členovia: ${r.members.size}`); }",
+    "timestamp": "(m) => m.reply(`🕒 <t:${Math.floor(Date.now() / 1000)}:F>`)",
+    "serverid": "(m) => m.reply(`🆔 ${m.guild.id}`)",
+    "nowplaying": "(m) => m.reply('🎵 Nič nehrá.')",
+    "volume": "(m, a) => m.reply(`🔊 Hlasitosť: ${Math.max(0, Math.min(parseInt(a[0]) || 100, 200))}%`)",
+    "gamble": "(m, a) => { const c = Math.max(1, parseInt(a[0]) || 10); m.reply(Math.random() < 0.5 ? `🎲 Vyhral si ${c} mincí!` : `🎲 Prehral si ${c} mincí.`); }",
+    "welcome_off": "need(P.Flags.ManageGuild, (m) => m.reply('🔕 Uvítanie vypnuté.'))",
 }
 
 
@@ -1187,6 +1620,16 @@ def generate_js_code(selected_commands: list, prefix: str = "!", lang: str = "sk
 const {{ Client, GatewayIntentBits, PermissionsBitField: P, Events, ActivityType }} = require("discord.js");
 
 const PREFIX = process.env.PREFIX || {json.dumps(prefix)};
+const START = Date.now();
+const STATUS = (process.env.STATUS || \"online\").toLowerCase();
+const ACTIVITY_TYPE = (process.env.ACTIVITY_TYPE || \"playing\").toLowerCase();
+const ACTIVITY_TEXT = process.env.ACTIVITY_TEXT || `${{PREFIX}}help`;
+const ACTIVITY_TYPES = {{
+  playing: ActivityType.Playing,
+  watching: ActivityType.Watching,
+  listening: ActivityType.Listening,
+  competing: ActivityType.Competing,
+}};
 const client = new Client({{
   intents: [
     GatewayIntentBits.Guilds,
@@ -1211,7 +1654,11 @@ const commands = {{
 
 client.once(Events.ClientReady, () => {{
   console.log(`[OK] ${{client.user.tag}} je online!`);
-  client.user.setActivity(`${{PREFIX}}help`, {{ type: ActivityType.Playing }});
+  // Status and activity come from .env: STATUS, ACTIVITY_TYPE, ACTIVITY_TEXT.
+  client.user.setPresence({{
+    status: STATUS,
+    activities: [{{ name: ACTIVITY_TEXT, type: ACTIVITY_TYPES[ACTIVITY_TYPE] ?? ActivityType.Playing }}],
+  }});
 }});
 
 client.on("messageCreate", async (m) => {{

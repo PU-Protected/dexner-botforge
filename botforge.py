@@ -1329,6 +1329,11 @@ class BotForge(ctk.CTk):
                     "de": "Deutsch", "pl": "Polski", "ro": "Română",
                     "ru": "Русский"}
     WIZARD_CODE = {"py": "Python", "js": "JavaScript"}
+    # Stav bota a aktivita: kódy idú do .env, popisky vidí používateľ.
+    WIZARD_STATUS = {"online": "Online", "idle": "Nečinný",
+                     "dnd": "Nerušiť", "invisible": "Neviditeľný"}
+    WIZARD_ACTIVITY = {"playing": "Hrá", "watching": "Sleduje",
+                       "listening": "Počúva", "competing": "Súťaží"}
     WIZARD_BASIC = ["help", "ping", "userinfo", "avatar"]
     WIZARD_BORDER = "#2a3350"
     WIZARD_GREEN_HOVER = "#26b562"
@@ -1370,6 +1375,9 @@ class BotForge(ctk.CTk):
 
         self.wizard_code = ctk.StringVar(value="py")
         self.wizard_token = ctk.StringVar(value="")
+        self.wizard_status = ctk.StringVar(value="online")
+        self.wizard_activity = ctk.StringVar(value="playing")
+        self.wizard_status_text = ctk.StringVar(value="")
         self.wizard_opt_readme = ctk.BooleanVar(value=True)
         self.wizard_opt_docker = ctk.BooleanVar(value=True)
         self.wizard_opt_run = ctk.BooleanVar(value=True)
@@ -1524,7 +1532,11 @@ class BotForge(ctk.CTk):
         self._wizard_set_step(1, tr("Základné nastavenia bota"), None,
                               tr("Pokračovať →"), self._wizard_step1_next)
 
-        card = ctk.CTkFrame(self.wizard_content, fg_color=BG_CARD, corner_radius=14)
+        scroll = ctk.CTkScrollableFrame(self.wizard_content, fg_color=BG_DARK,
+                                        corner_radius=0)
+        scroll.pack(fill="both", expand=True)
+
+        card = ctk.CTkFrame(scroll, fg_color=BG_CARD, corner_radius=14)
         card.pack(fill="x", padx=30, pady=(25, 10))
 
         self._wz_label(card, tr("Názov bota"), first=True)
@@ -1604,7 +1616,53 @@ class BotForge(ctk.CTk):
         self._wz_hint(card, tr("Uloží sa do .env. Bez tokenu ho doplníš neskôr.")).pack(
             fill="x", padx=27, pady=(4, 24))
 
-        ctk.CTkLabel(self.wizard_content,
+        # ----- STAV A AKTIVITA BOTA (zapisuje sa do .env) -----
+        self._wz_label(card, tr("Stav bota"))
+        presence = ctk.CTkFrame(card, fg_color="transparent")
+        presence.pack(fill="x", padx=25)
+        presence.grid_columnconfigure(0, weight=1)
+        presence.grid_columnconfigure(1, weight=1)
+
+        def pick_status(label):
+            code = [k for k, v in self.WIZARD_STATUS.items() if tr(v) == label]
+            if code:
+                self.wizard_status.set(code[0])
+
+        def pick_activity(label):
+            code = [k for k, v in self.WIZARD_ACTIVITY.items() if tr(v) == label]
+            if code:
+                self.wizard_activity.set(code[0])
+
+        status_menu = ctk.CTkOptionMenu(
+            presence, values=[tr(v) for v in self.WIZARD_STATUS.values()],
+            command=pick_status, height=38, font=("Segoe UI", 12),
+            fg_color=BG_INPUT, button_color=BG_PANEL,
+            button_hover_color=BG_CARD_HOVER, text_color=TEXT_MAIN,
+            dropdown_fg_color=BG_CARD, dropdown_text_color=TEXT_MAIN,
+            corner_radius=8, dynamic_resizing=False)
+        status_menu.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        status_menu.set(tr(self.WIZARD_STATUS[self.wizard_status.get()]))
+
+        activity_menu = ctk.CTkOptionMenu(
+            presence, values=[tr(v) for v in self.WIZARD_ACTIVITY.values()],
+            command=pick_activity, height=38, font=("Segoe UI", 12),
+            fg_color=BG_INPUT, button_color=BG_PANEL,
+            button_hover_color=BG_CARD_HOVER, text_color=TEXT_MAIN,
+            dropdown_fg_color=BG_CARD, dropdown_text_color=TEXT_MAIN,
+            corner_radius=8, dynamic_resizing=False)
+        activity_menu.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+        activity_menu.set(tr(self.WIZARD_ACTIVITY[self.wizard_activity.get()]))
+
+        self._wz_label(card, tr("Text stavu"))
+        ctk.CTkEntry(card, textvariable=self.wizard_status_text, height=42,
+                     placeholder_text=tr("Napr. {prefix}help alebo vlastný text"),
+                     fg_color=BG_PANEL, border_color=self.WIZARD_BORDER,
+                     border_width=1, text_color=TEXT_MAIN,
+                     font=("Segoe UI", 12)).pack(fill="x", padx=25)
+        self._wz_hint(card, tr("Prázdne pole = {prefix}help.", prefix=self.wizard_prefix.get())).pack(
+            fill="x", padx=27, pady=(4, 24))
+
+        ctk.CTkLabel(scroll,
                      text=tr("Tip: v ďalšom kroku si vyberieš príkazy, ktoré bot dostane."),
                      font=("Segoe UI", 11), text_color=TEXT_DIM, anchor="w").pack(
             fill="x", padx=34, pady=(6, 0))
@@ -1822,6 +1880,8 @@ class BotForge(ctk.CTk):
                 (tr("Kód"), self.WIZARD_CODE[self.wizard_code.get()]),
                 (tr("Jazyk"), self.WIZARD_LANGS.get(self.wizard_lang.get(),
                                                     self.wizard_lang.get())),
+                (tr("Stav"), tr(self.WIZARD_STATUS[self.wizard_status.get()])),
+                (tr("Aktivita"), tr(self.WIZARD_ACTIVITY[self.wizard_activity.get()])),
                 (tr("Príkazy"), str(len(self.wizard_selected)))]
         for r, (k, v) in enumerate(rows):
             ctk.CTkLabel(grid, text=k, font=("Segoe UI", 12), text_color=TEXT_DIM,
@@ -1901,6 +1961,9 @@ class BotForge(ctk.CTk):
         lang = self.wizard_lang.get()
         code = self.wizard_code.get()
         token = self.wizard_token.get().strip()
+        status = self.wizard_status.get() or "online"
+        activity = self.wizard_activity.get() or "playing"
+        status_text = " ".join(self.wizard_status_text.get().split())
         path = self.wizard_path.get().strip()
         is_js = code == "js"
         entry = "index.js" if is_js else "bot.py"
@@ -1954,7 +2017,9 @@ class BotForge(ctk.CTk):
 
         files = {
             entry: main_code,
-            ".env": f"DISCORD_TOKEN={token or 'YOUR_TOKEN_HERE'}\nPREFIX={prefix}\nLANGUAGE={lang}\n",
+            ".env": (f"DISCORD_TOKEN={token or 'YOUR_TOKEN_HERE'}\nPREFIX={prefix}\n"
+                     f"LANGUAGE={lang}\nSTATUS={status}\nACTIVITY_TYPE={activity}\n"
+                     f"ACTIVITY_TEXT={status_text}\n"),
             ".gitignore": ".env\nnode_modules/\n__pycache__/\n",
             deps_name: deps,
             "start.bat": bot_commands.localize_bot_text(
