@@ -3,7 +3,7 @@ customtkinter==6.0.0
 psutil==7.2.2
 requests==2.34.2
 packaging==26.3
-cryptography==50.0.2
+cryptography==51.0.1
 
 # Firebase prihlásenie + admin panel
 firebase-admin==7.7.0
