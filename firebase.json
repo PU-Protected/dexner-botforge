@@ -1,0 +1,8 @@
+{
+  "firestore": {
+    "rules": "cloud/firestore.rules"
+  },
+  "storage": {
+    "rules": "cloud/storage.rules"
+  }
+}

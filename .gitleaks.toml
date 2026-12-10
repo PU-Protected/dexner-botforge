@@ -1,0 +1,10 @@
+title = "Dexner BotForge"
+
+# The Firebase web API key is not in the source. Build takes it from the
+# FIREBASE_WEB_API_KEY secret (or a local firebase_key.py). Test fixtures
+# contain fake tokens with valid shapes.
+[allowlist]
+description = "Test fixtures only"
+paths = [
+  '''tests/.*''',
+]
