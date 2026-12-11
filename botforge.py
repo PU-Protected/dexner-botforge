@@ -132,11 +132,40 @@ except ImportError:
     UPDATER_AVAILABLE = False
 
 # ---------- ADMIN IMPORT ----------
-try:
-    import admin as admin_module
-    ADMIN_AVAILABLE = True
-except ImportError:
-    ADMIN_AVAILABLE = False
+# Firebase Admin SDK potrebuje pri importe niekoľko sekúnd. Modul sa preto
+# načíta až pri prvom použití (admin roly bežia na pozadí).
+class _LazyAdminModule:
+    """Importuje admin modul až vtedy, keď ho niekto naozaj zavolá."""
+
+    def __init__(self):
+        self._module = None
+        self._tried = False
+        self._lock = threading.Lock()
+
+    def _load(self):
+        if self._tried:
+            return self._module
+        with self._lock:
+            if not self._tried:
+                try:
+                    import admin as module
+                except ImportError:
+                    module = None
+                self._module = module
+                self._tried = True
+        return self._module
+
+    def available(self):
+        return self._load() is not None
+
+    def __getattr__(self, name):
+        module = self._load()
+        if module is None:
+            raise AttributeError(name)
+        return getattr(module, name)
+
+
+admin_module = _LazyAdminModule()
 
 # ---------- BOT COMMANDS IMPORT ----------
 try:
@@ -590,6 +619,9 @@ class BotForge(ctk.CTk):
         self.offline_mode = bool(offline)
         self.withdraw()
         load_saved_language()
+        # Malé okno, kým sa hlavné okno kreslí (inak je vidieť prázdna plocha).
+        self._splash = ui_theme.show_splash(self, APP_NAME,
+                                            tr("Načítavam…"))
         try:
             from app_config import migrate_settings
             migrate_settings()
@@ -839,26 +871,19 @@ class BotForge(ctk.CTk):
         self._toast = None
         self._toast_info = None
         self._bot_alerts = 0
+        # Ostatné stránky sa stavajú až pri prvom otvorení. Nastavenia
+        # samotné trvajú aj 5 s, takže štart je bez nich oveľa kratší.
         self.create_templates_page()
-        self.create_builder_page()
-        self.create_code_page()
-        self.create_runner_page()
-        self.create_console_page()
-        self.create_monitor_page()
-        self.create_tickets_page()
-        self.create_settings_page()
         # Admin roly sa overujú na pozadí, aby Firestore neblokoval štart.
         # Výsledok sa odovzdáva cez atribút a polluje z hlavného vlákna —
         # volanie self.after() z workera pred štartom mainloopu zlyháva.
-        if (ADMIN_AVAILABLE and not self.offline_mode
+        if (not self.offline_mode
                 and not getattr(self, "_admin_init_done", False)):
             self._admin_init_done = True
             self._admin_roles = None
-            threading.Thread(target=self._load_admin_roles, daemon=True).start()
-            self.after(120, self._poll_admin_roles)
-
-        if self.process_manager:
-            self.refresh_bots_list()
+            # Až po prvom vykreslení - import Firebase Admin SDK je ťažký
+            # a inak by spomalil stavbu okna.
+            self.after(300, self._start_admin_check)
 
         if getattr(self, "is_admin_user", False):
             self._apply_admin_roles(self.is_admin_user, self.is_owner_user)
@@ -886,12 +911,34 @@ class BotForge(ctk.CTk):
             self.nav_buttons[name] = item
         return group
 
+    def _page_builder(self, name):
+        """Funkcia, ktorá postaví stránku, keď ju treba po prvý raz."""
+        return {
+            "Templates": self.create_templates_page,
+            "Builder": self.create_builder_page,
+            "Code": self.create_code_page,
+            "Runner": self.create_runner_page,
+            "Console": self.create_console_page,
+            "Monitor": self.create_monitor_page,
+            "Tickets": self.create_tickets_page,
+            "Settings": self.create_settings_page,
+            "Admin": self.create_admin_page,
+        }.get(name)
+
     def switch_page(self, name, animate=True):
         if (getattr(self, "_active_page", None) == "Code" and name != "Code"
                 and not self._code_confirm_discard()):
             return
         current = getattr(self, "_active_page", None)
-        page = self.pages[name]
+        page = self.pages.get(name)
+        if page is None:
+            builder = self._page_builder(name)
+            if builder is None:
+                return
+            builder()
+            page = self.pages.get(name)
+            if page is None:
+                return
         if current and current != name:
             self._remember_scroll(current)
         for other in self.pages.values():
@@ -915,6 +962,7 @@ class BotForge(ctk.CTk):
         if name == "Runner":
             self._bot_alerts = 0
             self._set_runner_alert(0)
+            self.refresh_bots_list()
 
         if name == "Console" and hasattr(self, "_console_log_refresh_bots"):
             self._console_log_refresh_bots()
@@ -991,6 +1039,17 @@ class BotForge(ctk.CTk):
         btn = self.nav_buttons.get(getattr(self, "_active_page", ""))
         if btn is not None:
             self._move_indicator(btn, animate=False)
+
+    def _start_admin_check(self):
+        """Spustí kontrolu admin rolí až po vykreslení okna."""
+        if getattr(self, "_admin_roles", None) is not None:
+            return
+        try:
+            threading.Thread(target=self._load_admin_roles,
+                              daemon=True).start()
+            self._poll_admin_roles()
+        except Exception as e:
+            log_exception(e, "admin roles")
 
     def _load_admin_roles(self):
         """Overí admin roly mimo UI vlákna (žiadne Tk volania odtiaľto)."""
@@ -4998,7 +5057,7 @@ class BotForge(ctk.CTk):
         self.after(100, self.refresh_admin_data)
 
     def refresh_admin_data(self):
-        if not ADMIN_AVAILABLE:
+        if not admin_module.available():
             self._admin_set_error(tr("Admin modul nie je dostupný."))
             return
         if getattr(self, "_admin_busy", False):
@@ -8287,7 +8346,9 @@ class BotForge(ctk.CTk):
         try:
             self.build_ui()
             self._restore_code_text(editor_text)
-            if page in self.pages and page != getattr(self, "_active_page", None):
+            if page == "Admin" and not getattr(self, "is_admin_user", False):
+                page = "Templates"
+            if page and page != getattr(self, "_active_page", None):
                 self.switch_page(page, animate=False)
             # Badge a notifikácie patria novým widgetom.
             self._bot_alerts = alerts

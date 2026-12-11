@@ -15,7 +15,7 @@ from urllib.parse import quote, urlencode
 from net import request as http_request
 
 APP_NAME = "Dexner BotForge"
-APP_VERSION = "v1.9.0"
+APP_VERSION = "v1.9.1"
 GITHUB_REPO = "PU-Protected/dexner-botforge"
 SETTINGS_SCHEMA = 2
 

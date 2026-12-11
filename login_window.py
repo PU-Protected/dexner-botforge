@@ -6,14 +6,15 @@ import customtkinter as ctk
 import threading
 
 from auth import FirebaseAuth, saved_session_email
-from app_config import APP_VERSION, resource_path
+from app_config import APP_VERSION, get_setting, resource_path
 from i18n import LANGUAGES, load_saved_language, save_language, t, tr
 from ui_theme import (ACCENT, ACCENT_HOVER, ACCENT_SOFT, BG_CARD,
                       BG_CARD_HOVER, BG_DARK,
                       BG_INPUT, BG_PANEL, BORDER, BORDER_SOFT, ERROR_RED,
                       RADIUS, RADIUS_SM, SUCCESS_GREEN, TEXT_DIM, TEXT_FAINT,
                       TEXT_MAIN, WARNING, apply_theme, center_window,
-                      enable_touchpad_scroll, fade_in, font, mono)
+                      enable_touchpad_scroll, fade_in, font, mono,
+                      show_splash)
 
 apply_theme()
 
@@ -24,11 +25,18 @@ class LoginWindow(ctk.CTk):
         self.withdraw()
         enable_touchpad_scroll(self)
 
+        # Jazyk sa vyberá len pri prvom spustení. Neskôr sa prihlasovacia
+        # obrazovka ukáže hneď - menej klikania pri štarte.
+        self.language_saved = bool(get_setting("language", ""))
+        load_saved_language()
+        # Malé okno, kým sa prihlasovacia obrazovka kreslí.
+        self._splash = show_splash(self, "Dexner BotForge",
+                                   tr("Načítavam…"))
+
         self.auth = FirebaseAuth()
         self.logged_in_user = None  # email prihláseného používateľa
         self.offline = False        # True = lokálny režim bez cloudu
         self.offline_email = ""
-        load_saved_language()
         self.mode = "login"
 
         self.title(f"Dexner BotForge — {t('login_title')}")
@@ -45,7 +53,11 @@ class LoginWindow(ctk.CTk):
 
         center_window(self, 900, 600)
 
-        self.show_language_screen()
+        if self.language_saved:
+            self.build_ui()
+            self.try_auto_login()
+        else:
+            self.show_language_screen()
         self.after(10, lambda: fade_in(self))
 
     # ---------- LANGUAGE ----------
@@ -427,7 +439,8 @@ class LoginWindow(ctk.CTk):
     def on_auto_login(self):
         self.show_status(t("welcome_back", email=self.auth.email), SUCCESS_GREEN)
         self.logged_in_user = self.auth.email
-        self.after(800, self.close_and_proceed)
+        # Krátka pauza stačí; 800 ms zdržiavalo štart pri každom spustení.
+        self.after(250, self.close_and_proceed)
 
     # ---------- POMOCNÉ ----------
     def show_status(self, text, color=TEXT_DIM):

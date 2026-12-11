@@ -3,6 +3,13 @@
 Dexner BotForge is a Windows desktop app that makes and runs Discord bots.
 It has a builder, a code editor, a runner with logs and stats, ready modules, tickets and a signed updater.
 
+## v1.9.1 — 11. 12. 2026
+
+- **Faster start** — the heavy admin module loads in the background, and pages build on first open. On our test computer the main window went from about 9 s to about 1–2 s.
+- **Shorter login** — the language picker shows only on the first run, and auto-login waits 250 ms instead of 800 ms.
+- **Clean drawing** — the window is drawn while hidden and then shown complete. The old fade made parts appear one by one.
+- **Loading window** — a small "Loading…" window shows while the login and main windows draw.
+
 ## v1.9.0 — 10. 12. 2026
 
 - **More commands in the bot wizard** — 65 in total. New: `nick`, `role`, `lock`, `unlock`, `servericon`, `membercount`, `uptime`, `invite`, `banner`, `say`, `channelinfo`, `roleinfo`, `timestamp`, `serverid`, `nowplaying`, `volume`, `gamble`, `choose`, `rate`, `welcome_off`.

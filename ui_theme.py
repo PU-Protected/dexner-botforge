@@ -6,6 +6,7 @@ login, main app and updater look like the same product.
 """
 
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -473,47 +474,87 @@ def card(parent, **kwargs):
     return ctk.CTkFrame(parent, **options)
 
 
-def fade_in(window, duration=200):
-    """Reveal a window smoothly instead of letting widgets pop in one by one."""
-    if not ANIMATIONS_ENABLED:
-        try:
-            window.attributes("-alpha", 1.0)
-            window.deiconify()
-        except Exception:
-            pass
-        return
+def show_splash(parent, title="Dexner BotForge", text="Načítavam…"):
+    """Small window that is shown while a big window draws its widgets.
 
+    Uses plain tkinter widgets so that it is drawn at once and is visible
+    before the heavy CustomTkinter window is ready.
+    """
+    if os.getenv("BOTFORGE_NO_SPLASH"):
+        return None
     try:
-        window.attributes("-alpha", 0.0)
+        import tkinter as tk
+        win = tk.Toplevel(parent)
+        win.withdraw()
+        win.overrideredirect(True)
+        win.configure(bg=BG_PANEL)
+
+        width, height = 360, 118
+        x = (win.winfo_screenwidth() - width) // 2
+        y = (win.winfo_screenheight() - height) // 2
+        win.geometry(f"{width}x{height}+{x}+{y}")
+
+        tk.Frame(win, bg=ACCENT, height=3).pack(fill="x")
+        box = tk.Frame(win, bg=BG_PANEL)
+        box.pack(fill="both", expand=True, padx=22, pady=16)
+        tk.Label(box, text=f"⚡  {title}", bg=BG_PANEL, fg=TEXT_MAIN,
+                 font=("Segoe UI", 12, "bold"), anchor="w").pack(fill="x")
+        tk.Label(box, text=text, bg=BG_PANEL, fg=TEXT_DIM,
+                 font=("Segoe UI", 10), anchor="w").pack(fill="x",
+                                                           pady=(6, 0))
+
+        win.deiconify()
+        win.update_idletasks()
+        return win
     except Exception:
         try:
-            window.deiconify()
+            win.destroy()
         except Exception:
             pass
-        return
+        return None
+
+
+def fade_in(window, duration=200):
+    """Show a window only after all widgets are drawn.
+
+    Priehľadný prechod prekresľuje pri každom kroku všetky CustomTkinter
+    widgety. Na Windows to spôsobí, že sa okno ukazuje po častiach.
+    Preto sa okno najprv celé vykreslí a potom sa ukáže naraz.
+    Počas kreslenia je vidieť malé okno s nápisom Načítavam…
+    """
+    try:
+        window.attributes("-alpha", 1.0)
+    except Exception:
+        pass
+
+    # Vykresli widgety ešte pred zobrazením okna.
+    for _ in range(2):
+        try:
+            window.update_idletasks()
+        except Exception:
+            break
 
     try:
         window.deiconify()
     except Exception:
+        return
+
+    try:
+        window.update_idletasks()
+    except Exception:
         pass
 
-    steps = max(1, duration // 16)
-    seq = getattr(window, "_fade_seq", 0) + 1
-    window._fade_seq = seq
-
-    def step(i=0):
-        if getattr(window, "_fade_seq", 0) != seq:
-            return
+    # Malé okno už nie je potrebné.
+    splash = getattr(window, "_splash", None)
+    if splash is not None:
         try:
-            window.attributes("-alpha", min(1.0, i / steps))
-            if i < steps:
-                window.after(16, lambda: step(i + 1))
-            else:
-                window.attributes("-alpha", 1.0)
+            splash.destroy()
         except Exception:
             pass
-
-    step(0)
+        try:
+            window._splash = None
+        except Exception:
+            pass
 
 
 def animate_progress(bar, target, duration=280):

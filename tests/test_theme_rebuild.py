@@ -102,7 +102,10 @@ class ThemeRebuildTests(unittest.TestCase):
         self.assertEqual(ui_theme.current_theme(), target)
         self.assertTrue(app.winfo_exists())
         self.assertEqual(app._active_page, "Settings")
-        self.assertEqual(len(app.pages), 8)
+        # Stránky sa stavajú až pri prvom otvorení, preto po prestavbe
+        # existuje aktívna stránka a šablóny. Menu má stále všetkých 8 položiek.
+        self.assertIn("Settings", app.pages)
+        self.assertIn("Templates", app.pages)
         self.assertEqual(len(app.nav_buttons), 8)
 
         # Otvorený dialóg musí zostať.
