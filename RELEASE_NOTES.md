@@ -6,7 +6,7 @@ It has a builder, a code editor, a runner with logs and stats, ready modules, ti
 ## v1.9.1 — 11. 12. 2026
 
 - **Faster start** — the heavy admin module loads in the background, and pages build on first open. On our test computer the main window went from about 9 s to about 1–2 s.
-- **Shorter login** — the language picker shows only on the first run, and auto-login waits 250 ms instead of 800 ms.
+- **Shorter login** — auto-login waits 250 ms instead of 800 ms. The language picker still shows on every start.
 - **Clean drawing** — the window is drawn while hidden and then shown complete. The old fade made parts appear one by one.
 - **Loading window** — a small "Loading…" window shows while the login and main windows draw.
 

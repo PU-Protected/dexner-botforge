@@ -7,7 +7,7 @@ Date: December 11, 2026 · Windows x64 · portable `.exe`, no installation
 - **Admin module loads in the background.** The Firebase Admin SDK is heavy. It no longer delays the first window.
 - **Pages build when you open them.** At start the app builds only the Templates page. Builder, Runner, Console, Monitor, Tickets and Settings build on the first click.
 - **Bot list fills in Runner.** The app does not build bot cards at start.
-- **Login is shorter.** The language picker shows only on the first run. Auto-login waits 250 ms instead of 800 ms.
+- **Login is shorter.** Auto-login waits 250 ms instead of 800 ms. The language picker still shows on every start.
 
 On our test computer the main window went from about 9 s to about 1–2 s.
 The first open of Settings still needs about 3 s, then it stays ready.

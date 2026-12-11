@@ -6,7 +6,7 @@ import customtkinter as ctk
 import threading
 
 from auth import FirebaseAuth, saved_session_email
-from app_config import APP_VERSION, get_setting, resource_path
+from app_config import APP_VERSION, resource_path
 from i18n import LANGUAGES, load_saved_language, save_language, t, tr
 from ui_theme import (ACCENT, ACCENT_HOVER, ACCENT_SOFT, BG_CARD,
                       BG_CARD_HOVER, BG_DARK,
@@ -25,9 +25,7 @@ class LoginWindow(ctk.CTk):
         self.withdraw()
         enable_touchpad_scroll(self)
 
-        # Jazyk sa vyberá len pri prvom spustení. Neskôr sa prihlasovacia
-        # obrazovka ukáže hneď - menej klikania pri štarte.
-        self.language_saved = bool(get_setting("language", ""))
+        # Voľba jazyka sa ukazuje pri každom štarte (ako vo v1.9.0).
         load_saved_language()
         # Malé okno, kým sa prihlasovacia obrazovka kreslí.
         self._splash = show_splash(self, "Dexner BotForge",
@@ -53,11 +51,7 @@ class LoginWindow(ctk.CTk):
 
         center_window(self, 900, 600)
 
-        if self.language_saved:
-            self.build_ui()
-            self.try_auto_login()
-        else:
-            self.show_language_screen()
+        self.show_language_screen()
         self.after(10, lambda: fade_in(self))
 
     # ---------- LANGUAGE ----------
