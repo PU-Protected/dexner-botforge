@@ -10,6 +10,7 @@ import base64
 import ctypes
 import os
 from ctypes import wintypes
+from typing import Any
 
 PREFIX_DPAPI = "dpapi:"
 PREFIX_PLAIN = "plain:"
@@ -27,19 +28,19 @@ def available() -> bool:
     return os.name == "nt" and hasattr(ctypes, "windll")
 
 
-def _to_blob(data: bytes):
+def _to_blob(data: bytes) -> tuple[_DataBlob, Any]:
     buffer = ctypes.create_string_buffer(data, len(data))
     blob = _DataBlob(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_char)))
     return blob, buffer
 
 
-def _dpapi(data: bytes, protect: bool) -> bytes:
+def _dpapi(data: bytes, protect_flag: bool) -> bytes:
     crypt32 = ctypes.windll.crypt32
     kernel32 = ctypes.windll.kernel32
 
     blob_in, _buffer = _to_blob(data)
     blob_out = _DataBlob()
-    fn = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
+    fn = crypt32.CryptProtectData if protect_flag else crypt32.CryptUnprotectData
     ok = fn(ctypes.byref(blob_in), None, None, None, None, 0,
             ctypes.byref(blob_out))
     if not ok:
