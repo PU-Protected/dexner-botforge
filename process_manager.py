@@ -183,6 +183,7 @@ class BotProcess:
         self.detached = False       # nechaný bežať po zatvorení appky
         self._restart_count = 0
         self._manual_stop = False
+        self._stop_event = threading.Event()
         self._monitor_thread = None
         self._disk_cache_mb = 0.0
         self._disk_cache_at = 0.0
@@ -327,6 +328,7 @@ class BotProcess:
 
         try:
             self._manual_stop = False
+            self._stop_event.clear()
             self._restart_count = 0
             self._disconnect_at = 0.0
             self._disconnect_line = ""
@@ -684,7 +686,8 @@ class BotProcess:
     def _monitor(self):
         """Sleduje proces, rieši pád aj odpojenie a uplatňuje limity."""
         while not self._manual_stop:
-            time.sleep(1)
+            if self._stop_event.wait(timeout=0.5):
+                break
             if self._manual_stop:
                 break
 
@@ -758,6 +761,7 @@ class BotProcess:
     def stop(self):
         """Zastaví bota, jeho potomkov aj siroty po predošlom páde."""
         self._manual_stop = True
+        self._stop_event.set()
         self._disconnect_at = 0.0
         self._disconnect_line = ""
         try:

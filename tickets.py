@@ -14,6 +14,7 @@ Dáta:
 
 import datetime
 import os
+import threading
 import uuid
 from urllib.parse import quote
 
@@ -57,19 +58,21 @@ ATTACHMENT_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt",
                   ".log", ".json", ".zip", ".pdf", ".py", ".js", ".csv"}
 
 _client = None
+_client_lock = threading.Lock()
 
 
 # ---------- PRIHLÁSENIE ----------
 def _auth() -> FirebaseAuth:
     global _client
-    if _client is None:
-        _client = FirebaseAuth()
-        if not _client.id_token:
-            try:
-                _client.load_session()
-            except Exception:
-                pass
-    return _client
+    with _client_lock:
+        if _client is None:
+            _client = FirebaseAuth()
+            if not _client.id_token:
+                try:
+                    _client.load_session()
+                except Exception:
+                    pass
+        return _client
 
 
 def _headers() -> dict:

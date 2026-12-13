@@ -604,7 +604,11 @@ class NavItem(ctk.CTkFrame):
 # ---------- APP ----------
 DANGEROUS_CONSOLE = re.compile(
     r"(?i)\b(rm|del|erase|rd|rmdir|format|shutdown|taskkill|"
-    r"reg\s+delete|diskpart|bcdedit)\b")
+    r"takeown|icacls|attrib|reg\s+(add|delete|copy|save|restore)|"
+    r"sc\s+(stop|delete|config)|net\s+user|net\s+localgroup|"
+    r"wmic|diskpart|bcdedit|vssadmin|bcdboot|bootsect|"
+    r"powercfg|subst|mountvol|chkdsk|sfc|dism|"
+    r"cipher|fsutil|defrag|recover|replace)\b")
 
 
 def _is_dangerous_command(cmd: str) -> bool:
@@ -729,11 +733,13 @@ class BotForge(ctk.CTk):
     def _pump_ui(self):
         """Vyprázdni frontu callbackov; beží len v hlavnom vlákne."""
         self._ui_pump = None
+        count = 0
         while True:
             try:
                 item = self._ui_queue.get_nowait()
             except queue.Empty:
                 break
+            count += 1
             if len(item) == 3:
                 generation, callback, args = item
             else:                       # starší formát bez generácie
@@ -745,7 +751,13 @@ class BotForge(ctk.CTk):
             except Exception as e:
                 log_exception(e, "UI fronta")
         if _window_alive(self):
-            self._ui_pump = self.after(50, self._pump_ui)
+            # Dynamický interval: pri zaťažení polľaď častejšie
+            if count > 10:
+                self._ui_pump = self.after(10, self._pump_ui)
+            elif count > 0:
+                self._ui_pump = self.after(25, self._pump_ui)
+            else:
+                self._ui_pump = self.after(50, self._pump_ui)
 
     def build_ui(self):
         enable_touchpad_scroll(self)
@@ -977,7 +989,15 @@ class BotForge(ctk.CTk):
     def _slide_page(self, page):
         steps = 7
         try:
-            page._slide_seq = getattr(page, "_slide_seq", 0) + 1
+            # Zruši starú animáciu (ak existuje) aby neostal ghost obraz
+            old_seq = getattr(page, "_slide_seq", 0)
+            old_after = getattr(page, "_slide_after", None)
+            if old_after is not None:
+                try:
+                    page.after_cancel(old_after)
+                except Exception:
+                    pass
+            page._slide_seq = old_seq + 1
             seq = page._slide_seq
         except Exception:
             return
@@ -989,13 +1009,15 @@ class BotForge(ctk.CTk):
                 page.place(x=int(16 * (1 - i / steps)), y=0,
                            relwidth=1, relheight=1)
                 if i < steps:
-                    page.after(16, lambda: step(i + 1))
+                    after_id = page.after(16, lambda: step(i + 1))
+                    page._slide_after = after_id
                 else:
                     page.place(x=0, y=0, relwidth=1, relheight=1)
+                    page._slide_after = None
             except Exception:
                 pass
 
-        page.after(16, step)
+        page._slide_after = page.after(16, step)
 
     def _move_indicator(self, button, animate=True):
         indicator = getattr(self, "nav_indicator", None)

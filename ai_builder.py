@@ -25,6 +25,8 @@ class AIBuilderWindow(ctk.CTkToplevel):
         self.last_files = None
         self.last_explanation = ""
         self.busy = False
+        self._last_api_call = 0.0
+        self._min_call_interval = 2.0  # sekundy medzi API callmi
 
         self.title(t("ai_title") + " — Dexner BotForge")
         self.configure(fg_color=BG_DARK)
@@ -232,6 +234,16 @@ class AIBuilderWindow(ctk.CTkToplevel):
     def send_prompt(self):
         if self.busy:
             return
+        # Rate limiting: neposielaj API call rýchlejšie ako každé 2 sekundy
+        import time
+        now = time.time()
+        if now - self._last_api_call < self._min_call_interval:
+            self.status.configure(
+                text=tr("Počkaj {seconds}s pred ďalšou správou.",
+                       seconds=int(self._min_call_interval - (now - self._last_api_call))),
+                text_color=TEXT_DIM)
+            return
+        self._last_api_call = now
         prompt = self.prompt_box.get("1.0", "end").strip()
         if not prompt or prompt == t("ai_prompt"):
             return

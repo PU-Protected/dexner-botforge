@@ -76,14 +76,39 @@ FAILURE_CODES = {"EMAIL_NOT_FOUND", "INVALID_PASSWORD",
 
 
 # ---------- PODPIS SÚBOROV ----------
+def _machine_guid() -> str:
+    """Trvalý identifikátor stroja (MachineGuid z registra alebo fallback)."""
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"SOFTWARE\Microsoft\Cryptography",
+                0, winreg.KEY_READ
+            ) as key:
+                value, _ = winreg.QueryValueEx(key, "MachineGuid")
+                return str(value).strip().lower()
+        except Exception:
+            pass
+    # Fallback: kombinácia stabilných identifikátorov
+    stable = [
+        platform.node(),
+        platform.machine(),
+        os.name,
+    ]
+    return hashlib.sha256("|".join(stable).encode("utf-8")).hexdigest()[:16]
+
+
 def _device_key() -> bytes:
-    """Kľúč odvodený zo zariadenia a používateľa (nikde sa neukladá)."""
+    """Kľúč odvodený zo zariadenia a používateľa (nikde sa neukladá).
+
+    Používa MachineGuid z Windows registra, ktorý je trvalý (prežije
+    reštart sieťovej karty aj preinštalovanie ovládačov).
+    """
     parts = [
         getpass.getuser(),
-        platform.node(),
+        _machine_guid(),
         platform.system(),
-        platform.machine(),
-        str(uuid.getnode()),
     ]
     return hashlib.sha256("|".join(parts).encode("utf-8")).digest()
 
